@@ -76,6 +76,29 @@ describe('TimePicker', () => {
         expect(value.value).toBeNull();
     });
 
+    it('takes what was typed with the list open, when the box is left', async () => {
+        const { value, input, button } = mountPicker({ modelValue: 600 });
+        button().click();
+        await nextTick();
+        input().value = '1445';
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+        input().dispatchEvent(new FocusEvent('blur'));
+        await nextTick();
+        expect(value.value).toBe(14 * 60 + 45);
+    });
+
+    it('takes what was typed with the list open when a press lands outside', async () => {
+        const { value, input, button } = mountPicker({ modelValue: 600 });
+        button().click();
+        await nextTick();
+        input().value = '0815';
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        await settle();
+        expect(value.value).toBe(8 * 60 + 15);
+        expect(input().value).toBe('08:15');
+    });
+
     it('types into the shape of a twenty-four-hour time, and puts back half of one', async () => {
         const { value, input } = mountPicker({ modelValue: 600 });
         input().focus();

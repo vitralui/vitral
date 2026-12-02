@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { clampMinutes, formatMinutes, nearestOption, parseMinutes, parseTime, timeKeyTarget, timeMask, timeOptions, usesHour12 } from '@vitral/core';
 import { timepickerStyle } from '@vitral/styles';
-import { computed, mergeProps, nextTick, ref, useId, watch } from 'vue';
+import { computed, mergeProps, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useComponent, useSplitAttrs } from '../../base/useComponent';
 import { useScrollbars } from '../../base/useScrollbars';
 import { useMask } from '../../base/useMask';
@@ -91,6 +91,12 @@ function setText(next: string) {
 
 const written = () => (model.value === null || model.value === undefined ? '' : write(model.value));
 watch(() => [model.value, twelve.value, props.seconds] as const, () => setText(written()), { immediate: true });
+// A time typed and then taken away with its box — a date picker's calendar
+// closing on a press outside — is taken, as leaving the box takes it: a box
+// pulled out of the page does not always say it lost focus.
+onBeforeUnmount(() => {
+    if (text.value !== written()) commitTyped();
+});
 
 /** The option the arrows are on. It follows the value while the list opens. */
 const active = ref(-1);
@@ -192,9 +198,12 @@ function onInputKeydown(event: KeyboardEvent) {
 }
 
 function onInputBlur(event: FocusEvent) {
-    // What was typed is taken when the box is left, the way a date box takes it.
+    // What was typed is taken when the box is left, the way a date box takes it
+    // — with the list open too: typing opens it, and leaving then kept the old
+    // time unless Enter was pressed. A press on an option still wins: it is
+    // taken after this.
     mask.onBlur(event);
-    if (!open.value) commitTyped();
+    commitTyped();
     emit('blur', event);
 }
 
@@ -213,7 +222,11 @@ useOverlay({
     overlay: computed(() => (props.inline ? null : panelRef.value)),
     placement: () => props.placement,
     onEscape: () => hide(true),
-    onPointerDownOutside: () => hide()
+    // A press outside takes what was typed, as leaving the box does.
+    onPointerDownOutside: () => {
+        commitTyped();
+        hide();
+    }
 });
 
 const state = computed(() => ({ size: props.size, variant: props.variant ?? config.inputVariant, invalid: props.invalid, disabled: props.disabled, fluid: props.fluid, open: open.value }));

@@ -618,6 +618,19 @@ describe('DatePicker', () => {
             expect(dialog()).not.toBeNull();
         });
 
+        it('takes the time typed under the days when a press outside closes the calendar', async () => {
+            const { value, dialog, openCalendar } = mountPicker({ showTime: true, hour12: false, modelValue: new Date(2026, 2, 11, 9, 30) });
+            await openCalendar();
+            const field = dialog()!.querySelector<HTMLInputElement>('.vt-datepicker-time input')!;
+            field.value = '16:45';
+            field.dispatchEvent(new Event('input'));
+            document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            await nextTick();
+            await nextTick();
+            expect(dialog()).toBeNull();
+            expect(value.value).toEqual(new Date(2026, 2, 11, 16, 45));
+        });
+
         it('keeps every time inside minTime and maxTime', async () => {
             const { value, cell, openCalendar, type } = mountPicker({ showTime: true, hour12: false, minTime: '08:00', maxTime: 18 * 60 });
             await openCalendar();
