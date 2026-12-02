@@ -795,6 +795,9 @@ export interface Locale {
         toolbar: string;
         density: string;
         densities: { small: string; normal: string; large: string };
+        /** The toolbar's layout button, saying what a press does. */
+        layoutCards: string;
+        layoutTable: string;
         /** The side bar's pivot panel. `{field}` `{zone}` */
         pivotPanel: string;
         pivotMode: string;
@@ -1524,6 +1527,8 @@ export const en: Locale = {
         toolbar: 'Table tools',
         density: 'Row density',
         densities: { small: 'Compact', normal: 'Normal', large: 'Comfortable' },
+        layoutCards: 'Show as cards',
+        layoutTable: 'Show as a table',
         pivotPanel: 'Pivot',
         pivotMode: 'Pivot mode',
         pivotRows: 'Rows',
@@ -2177,6 +2182,8 @@ export const ptBR: Locale = {
         toolbar: 'Ferramentas da tabela',
         density: 'Densidade das linhas',
         densities: { small: 'Compacta', normal: 'Normal', large: 'Confortável' },
+        layoutCards: 'Ver em grade',
+        layoutTable: 'Ver em lista',
         pivotPanel: 'Pivô',
         pivotMode: 'Modo pivô',
         pivotRows: 'Linhas',

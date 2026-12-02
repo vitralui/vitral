@@ -231,14 +231,21 @@ export interface DataGridProps extends BaseProps, ScrollbarProps {
      * labelled with its column's header.
      */
     responsiveLayout?: 'stack';
+    /**
+     * `'cards'`: each row a card, side by side as the width allows — `stackRole` places photo, title, subtitle and
+     * actions; paging, selection, the wait and the empty state stay the grid's. Kept by `v-model:layout`, which the
+     * toolbar's `'layout'` button changes.
+     */
+    layout?: 'table' | 'cards';
     /** The grid's width under which `responsiveLayout` stacks the rows, in pixels or a CSS pixel length. `960` by default. */
     breakpoint?: number | string;
     /** A button by each header whose column has a `description`, which opens it. On by default. */
     columnInfo?: boolean;
     /**
      * Buttons over the grid: `'dictionary'`, `'columns'`, `'export'` (a menu that downloads the rows as Excel or CSV),
-     * `'pivot'` (turns the pivot on and off) and `'density'` (how close the rows sit, kept by `v-model:size`), or an
-     * object for a button of your own. `true` is the ones that apply.
+     * `'pivot'` (turns the pivot on and off), `'density'` (how close the rows sit, kept by `v-model:size`) and
+     * `'layout'` (a table or cards, kept by `v-model:layout`), or an object for a button of your own. `true` is the
+     * ones that apply — the layout when a column has a `stackRole`.
      */
     toolbar?: boolean | DataGridToolbarItem[];
 
@@ -428,6 +435,8 @@ export type DataGridEmits = {
     'update:aggregates': [aggregates: Record<string, 'sum' | 'avg' | 'min' | 'max' | 'count' | 'first' | 'last'>];
     /** The reader picked how close the rows sit, from the toolbar. */
     'update:size': [size: 'small' | 'large' | undefined];
+    /** The reader switched between a table and cards, from the toolbar. */
+    'update:layout': [layout: 'table' | 'cards'];
     /** A side bar's panel was opened or shut. */
     'update:sideBarOpen': [panel: 'columns' | 'filters' | 'pivot' | 'dictionary' | null];
     'update:pivot': [pivot: DataGridPivot];
@@ -623,8 +632,11 @@ export interface ColumnProps {
     dictionary?: boolean;
     /** What labels the column's cells when the rows are cards (`responsiveLayout: 'stack'`): its header by default, other words, or none (`false`). */
     stackLabel?: string | false;
-    /** The column's place on a card: `'title'` heads it, set apart and unlabelled; `'actions'` closes it under a rule, unlabelled. */
-    stackRole?: 'title' | 'actions';
+    /**
+     * The column's place on a card: `'media'` tops it (a photo); `'title'` heads it, set apart; `'subtitle'` goes under
+     * the title, quieter; `'actions'` closes it under a rule — all unlabelled.
+     */
+    stackRole?: 'media' | 'title' | 'subtitle' | 'actions';
     /** The cells' class, as Vue takes one, or a function of the cell (`{ value, row }`) giving it by cell. */
     bodyClass?: unknown;
     /** The cells' style, as Vue takes one, or a function of the cell giving it by cell. */
@@ -688,4 +700,4 @@ export interface ColumnSlots {
 }
 
 /** A button of a DataGrid's toolbar: one the grid knows by name, or one of your own. */
-export type DataGridToolbarItem = 'dictionary' | 'columns' | 'export' | 'density' | { key: string; label: string; icon?: string; showLabel?: boolean; onClick: (event: MouseEvent) => void };
+export type DataGridToolbarItem = 'dictionary' | 'columns' | 'export' | 'density' | 'pivot' | 'layout' | { key: string; label: string; icon?: string; showLabel?: boolean; onClick: (event: MouseEvent) => void };

@@ -6,6 +6,8 @@ export interface DataGridState {
     fillRows?: boolean;
     /** The rows are cards of labelled cells. */
     stacked?: boolean;
+    /** The rows are cards side by side, as the width allows (`layout: 'cards'`). */
+    cards?: boolean;
     striped?: boolean;
     gridlines?: boolean;
     size?: 'small' | 'large';
@@ -101,6 +103,7 @@ export const datagridStyle = defineStyle({
                 'vt-datagrid-fixed-rows': s.fixedRows,
                 'vt-datagrid-tools-on-hover': s.toolsOnHover,
                 'vt-datagrid-stacked': s.stacked,
+                'vt-datagrid-cards': s.cards,
                 'vt-datagrid-under-start': s.underStart,
                 'vt-datagrid-under-end': s.underEnd
             }

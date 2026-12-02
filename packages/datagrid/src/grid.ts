@@ -27,7 +27,7 @@ import {
 } from '@vitral/core';
 import { createDatePicker, createDateRange, createMenu, createOverlay, createSelect, createTooltips, type DateRangeHandle, type DatePickerHandle, type MenuItem, type SelectHandle } from '@vitral/controls';
 import { createRoot, partResolver, scrollbarSlot, type ScrollbarInset } from '@vitral/dom';
-import { bookOpen, columns as columnsIcon, download, info as infoIcon, pin, registerIcons, rows as rowsIcon, sigma, table as tableIcon } from '@vitral/icons';
+import { bookOpen, columns as columnsIcon, download, info as infoIcon, layoutGrid, layoutList, pin, registerIcons, rows as rowsIcon, sigma, table as tableIcon } from '@vitral/icons';
 import { baseStyle, buttonStyle, datagridLayoutStyle, datagridStyle, drawerStyle, paginatorStyle, scrollpanelStyle, toggleswitchStyle } from '@vitral/styles';
 import type { ColumnsDrawerView, DrawerTab } from './render/drawer';
 import {
@@ -144,7 +144,7 @@ let counter = 0;
 
 export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridConfig<T> = {}): DataGridHandle<T> {
     // The menus and the side bar name their icons; the ones the base set lacks are made known.
-    registerIcons([pin, columnsIcon, tableIcon, bookOpen, download, infoIcon, rowsIcon, sigma]);
+    registerIcons([pin, columnsIcon, tableIcon, bookOpen, download, infoIcon, rowsIcon, sigma, layoutGrid, layoutList]);
     // What the host handed in, and what the grid works from: the same, or its pivot.
     let own: DataGridConfig<T> = { ...config };
     let current: DataGridConfig<T> = pivoted(own);
@@ -153,6 +153,10 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     let models: DataGridModels = { ...defaultModels(), ...pickModels(config), ...kept?.models };
     if (kept?.size !== undefined) {
         own = { ...own, size: kept.size ?? undefined };
+        current = pivoted(own);
+    }
+    if (kept?.layout) {
+        own = { ...own, layout: kept.layout };
         current = pivoted(own);
     }
     let destroyed = false;
@@ -225,6 +229,8 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
               });
     stackWatch?.observe(element);
     function isStacked() {
+        // Cards are the stacked layout at any width.
+        if (current.layout === 'cards') return true;
         if (current.responsiveLayout !== 'stack') return false;
         const below = typeof current.breakpoint === 'number' ? current.breakpoint : Number.parseFloat(current.breakpoint ?? '') || 960;
         return element.clientWidth > 0 && element.clientWidth < below;
@@ -409,7 +415,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
 
     /** What the reader arranged, kept under the grid's `stateKey` for the next visit. */
     function keepState() {
-        if (current.stateKey) writeState(current.stateKey, models, current.size);
+        if (current.stateKey) writeState(current.stateKey, models, current.size, current.layout);
     }
 
     // ---- the rows -----------------------------------------------------------------
@@ -908,6 +914,12 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
                 if (current.columnsDrawer) return openDrawer('visible');
                 return sidePanels().includes('columns') ? showPanel(sidePanel === 'columns' ? null : 'columns') : setChooser(!chooserOpen);
             }
+            if (item === 'layout') {
+                setLayout(current.layout === 'cards' ? 'table' : 'cards');
+                // The button stays under the reader's finger, now saying the other way back.
+                (element.querySelector('[data-toolbar="layout"]') as HTMLElement | null)?.focus();
+                return;
+            }
             const words = locale().datagrid;
             if (item === 'pivot') {
                 const on = !(own.pivot && own.pivot.enabled !== false);
@@ -1373,12 +1385,32 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
         emit('size-change', { size });
     }
 
+    /** A table or cards, as the reader picked it; kept until the host hands another. */
+    function setLayout(layout: 'table' | 'cards') {
+        own = { ...own, layout };
+        current = { ...current, layout };
+        stacked = isStacked();
+        // A panel beside the rows would be a drawer over the cards: shut rather than turned into one.
+        if (stacked && sidePanel) showPanel(null);
+        keepState();
+        render();
+        emit('layout-change', { layout });
+    }
+
+    /** Whether a column says where it goes on a card: then cards read as more than a list of labelled lines. */
+    function hasCardRoles() {
+        const walk = (list: DataGridColumn<T>[] | undefined): boolean => (list ?? []).some((column) => !!column.stackRole || walk(column.columns));
+        return walk(current.columns);
+    }
+
     /** The toolbar's buttons, as asked for: `true` is the ones that apply. */
     function toolbarItems(): DataGridToolbarItem[] {
         const asked = current.toolbar;
         if (!asked) return [];
-        const items: DataGridToolbarItem[] = asked === true ? ['dictionary', 'export', 'pivot', 'density', 'columns'] : asked;
+        const items: DataGridToolbarItem[] = asked === true ? ['dictionary', 'export', 'pivot', 'density', 'layout', 'columns'] : asked;
         return items.filter((item) => {
+            // Only when a column has a place on a card: without one, a card is a list of labelled lines.
+            if (item === 'layout') return hasCardRoles();
             if (item === 'dictionary') return !!current.dictionaryDrawer || sidePanels().includes('dictionary');
             if (item === 'pivot') return sidePanels().includes('pivot');
             if (item === 'columns') return sidePanels().includes('columns') || !!current.columnToggle || !!current.columnsDrawer;
@@ -1403,6 +1435,11 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
                 };
             if (item === 'export') return { key: item, label: words.download, icon: 'download', showLabel: false, popup: 'menu' };
             if (item === 'pivot') return { key: item, label: words.pivotMode, icon: 'table', showLabel: false, pressed: !!own.pivot && own.pivot.enabled !== false };
+            // Says what a press does: the other way of drawing the rows.
+            if (item === 'layout')
+                return current.layout === 'cards'
+                    ? { key: item, label: words.layoutTable, icon: 'layoutList', showLabel: false }
+                    : { key: item, label: words.layoutCards, icon: 'layoutGrid', showLabel: false };
             return { key: item, label: words.density, icon: 'rows', showLabel: false, popup: 'menu' };
         });
     }
@@ -2801,6 +2838,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
                 fixedRows: !!current.rowHeight,
                 toolsOnHover: current.headerTools === 'hover',
                 stacked,
+                cards: current.layout === 'cards',
                 underStart: under.start,
                 underEnd: under.end
             })
@@ -3378,34 +3416,36 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
         if (destroyed) return;
         current.on?.change?.({ ...models });
         if (kept.size !== undefined) emit('size-change', { size: kept.size ?? undefined });
+        if (kept.layout) emit('layout-change', { layout: kept.layout });
     });
     return handle;
 }
 
 /** What the reader can choose from the grid's own tools, as well as the host from its props. */
-const READER_CHOICES = ['pivot', 'size', 'groupBy', 'aggregates'] as const;
+const READER_CHOICES = ['pivot', 'size', 'layout', 'groupBy', 'aggregates'] as const;
 
 /** The models a grid keeps between visits, and how close its rows sit. */
 const KEPT = ['columnLayout', 'sortField', 'sortOrder', 'multiSortMeta', 'rows'] as const;
 const stateName = (key: string) => `vitral:datagrid:${key}`;
 
-function readState(key: string | undefined): { models: Partial<DataGridModels>; size?: 'small' | 'large' | null } | null {
+function readState(key: string | undefined): { models: Partial<DataGridModels>; size?: 'small' | 'large' | null; layout?: 'table' | 'cards' } | null {
     if (!key || typeof localStorage === 'undefined') return null;
     try {
         const stored = JSON.parse(localStorage.getItem(stateName(key)) ?? 'null') as Record<string, unknown> | null;
         if (!stored || typeof stored !== 'object') return null;
         const models = Object.fromEntries(KEPT.filter((name) => stored[name] !== undefined).map((name) => [name, stored[name]])) as Partial<DataGridModels>;
-        return { models, size: 'size' in stored ? ((stored.size as 'small' | 'large' | null) ?? null) : undefined };
+        const layout = stored.layout === 'cards' || stored.layout === 'table' ? stored.layout : undefined;
+        return { models, size: 'size' in stored ? ((stored.size as 'small' | 'large' | null) ?? null) : undefined, layout };
     } catch {
         // Storage refused (a private window) or a value no longer read: start from the values handed in.
         return null;
     }
 }
 
-function writeState(key: string, models: DataGridModels, size: 'small' | 'large' | undefined) {
+function writeState(key: string, models: DataGridModels, size: 'small' | 'large' | undefined, layout: 'table' | 'cards' | undefined) {
     if (typeof localStorage === 'undefined') return;
     try {
-        localStorage.setItem(stateName(key), JSON.stringify({ ...Object.fromEntries(KEPT.map((name) => [name, models[name]])), size: size ?? null }));
+        localStorage.setItem(stateName(key), JSON.stringify({ ...Object.fromEntries(KEPT.map((name) => [name, models[name]])), size: size ?? null, ...(layout ? { layout } : {}) }));
     } catch {
         // Full or refused: the arrangement holds for this visit only.
     }

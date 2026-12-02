@@ -208,12 +208,14 @@ export interface DataGridColumn<T = Row> {
     /** What labels the column's cells when the rows are cards (`responsiveLayout: 'stack'`): its header by default, other words, or none (`false`). */
     stackLabel?: string | false;
     /**
-     * The column's place on a card (`responsiveLayout: 'stack'`): `'title'`
-     * heads the card, set apart and unlabelled — the row's name, say;
+     * The column's place on a card (`responsiveLayout: 'stack'`, or
+     * `layout: 'cards'`): `'media'` tops it, unlabelled — a photo, an avatar;
+     * `'title'` heads it, set apart and unlabelled — the row's name, say;
+     * `'subtitle'` goes under the title, quieter and unlabelled — an e-mail;
      * `'actions'` closes it, under a rule, unlabelled. Elsewhere, a line
      * among the others, in the columns' order.
      */
-    stackRole?: 'title' | 'actions';
+    stackRole?: 'media' | 'title' | 'subtitle' | 'actions';
     /** The cells' style: one for all of them, or one by cell. */
     bodyStyle?: Record<string, string> | ((context: CellContext<T>) => Record<string, string> | null | undefined);
     /** Draws the cell. Without it, the field's value is shown as text. */
@@ -376,6 +378,8 @@ export interface DataGridEvents<T = Row> {
     'aggregates-change'?: (event: { aggregates: Record<string, DataGridAggregate> }) => void;
     /** The reader picked how close the rows sit, from the toolbar. */
     'size-change'?: (event: { size: 'small' | 'large' | undefined }) => void;
+    /** The reader switched between a table and cards, from the toolbar. */
+    'layout-change'?: (event: { layout: 'table' | 'cards' }) => void;
     /** A panel of the side bar was opened or shut. */
     'side-panel-change'?: (event: { panel: 'columns' | 'filters' | 'pivot' | 'dictionary' | null }) => void;
     /** A row of a tree was opened or shut. */
@@ -580,6 +584,14 @@ export interface DataGridConfig<T = Row> extends Partial<DataGridModels> {
      * header — for a phone, where columns side by side do not fit.
      */
     responsiveLayout?: 'stack';
+    /**
+     * How the rows are drawn: `'table'`, a row a line, or `'cards'`, a card
+     * each, side by side as the width allows — the cells as the stacked
+     * layout lays them, `stackRole` placing photo, title, subtitle and
+     * actions. Paging, selection, the wait and the empty state stay the
+     * grid's. The toolbar's `'layout'` button lets the reader switch it.
+     */
+    layout?: 'table' | 'cards';
     /** The grid's width under which `responsiveLayout` stacks the rows, in pixels or a CSS pixel length. `960` by default. */
     breakpoint?: number | string;
     /**
@@ -601,10 +613,11 @@ export interface DataGridConfig<T = Row> extends Partial<DataGridModels> {
      * opens the data dictionary, `'columns'` the columns panel (or the column
      * list), `'export'` a menu that downloads the rows as an Excel workbook or
      * CSV, `'pivot'` turns the pivot on and off, `'density'` picks how close
-     * the rows sit; an object is a button of the host's own. `true` is the
-     * ones that apply: the dictionary when a column has a description, the
-     * export, the pivot when the side bar has its panel, the density, and the
-     * columns.
+     * the rows sit, `'layout'` switches between a table and cards (shown only
+     * when a column has a place on a card, `stackRole`); an object is a
+     * button of the host's own. `true` is the ones that apply: the dictionary
+     * when a column has a description, the export, the pivot when the side
+     * bar has its panel, the density, the layout, and the columns.
      */
     toolbar?: boolean | DataGridToolbarItem[];
     /**
@@ -798,6 +811,7 @@ export type DataGridToolbarItem =
     | 'export'
     | 'pivot'
     | 'density'
+    | 'layout'
     | {
           key: string;
           label: string;

@@ -23,7 +23,7 @@ let handle: DataGridHandle<Sale> | null = null;
 function mount(config: Record<string, unknown> = {}) {
     const element = document.createElement('div');
     document.body.appendChild(element);
-    const on = { 'side-panel-change': vi.fn(), 'size-change': vi.fn() };
+    const on = { 'side-panel-change': vi.fn(), 'size-change': vi.fn(), 'layout-change': vi.fn() };
     handle = createDataGrid<Sale>(element, { value: sales, dataKey: 'id', columns, ariaLabel: 'Sales', on, ...config });
     const info = (key: string) => element.querySelector(`[data-info-button="${key}"]`) as HTMLButtonElement | null;
     const tool = (key: string) => element.querySelector(`[data-toolbar="${key}"]`) as HTMLButtonElement | null;
@@ -264,6 +264,57 @@ describe('a header laid out as a report’s', () => {
         expect(fill()).toBeNull();
         handle!.update({ value: sales.slice(0, 2), fillRows: false });
         expect(fill()).toBeNull();
+    });
+
+    it('draws the rows as cards side by side at any width with `layout: cards`, photo, title and subtitle unlabelled', () => {
+        const roles = [
+            { ...columns[0], stackRole: 'title' as const },
+            { ...columns[1], stackRole: 'subtitle' as const },
+            { key: 'photo', header: 'Photo', stackRole: 'media' as const, body: () => 'img' },
+            columns[2]
+        ];
+        const { element } = mount({ layout: 'cards', columns: roles, paginator: true, rows: 5 });
+        Object.defineProperty(element, 'clientWidth', { configurable: true, get: () => 1400 });
+        handle!.refresh();
+        expect(element.classList).toContain('vt-datagrid-stacked');
+        expect(element.classList).toContain('vt-datagrid-cards');
+        const cell = (key: string) => element.querySelector(`[data-section="body"] [role="row"][data-index="0"] [data-col="${key}"]`)!;
+        expect(['photo', 'customer', 'gross'].map((key) => cell(key).getAttribute('data-stack-role'))).toEqual(['media', 'title', 'subtitle']);
+        expect(['photo', 'customer', 'gross', 'discount'].map((key) => cell(key).getAttribute('data-label'))).toEqual(['', '', '', 'Discount']);
+        // The grid's own paging still holds: five cards, a page.
+        expect(element.querySelectorAll('[data-section="body"] [role="row"][data-index]')).toHaveLength(5);
+        handle!.update({ layout: 'table' });
+        expect(element.classList).not.toContain('vt-datagrid-cards');
+        expect(element.classList).not.toContain('vt-datagrid-stacked');
+    });
+
+    it('switches between a table and cards from the toolbar, says the other way on the button, and keeps it', () => {
+        localStorage.clear();
+        const roles = [{ ...columns[0], stackRole: 'title' as const }, columns[1], columns[2]];
+        const { element, tool, on } = mount({ toolbar: true, columns: roles, stateKey: 'cards-test' });
+        expect(tool('layout')!.getAttribute('aria-label')).toBe('Show as cards');
+        tool('layout')!.click();
+        expect(element.classList).toContain('vt-datagrid-cards');
+        expect(on['layout-change']).toHaveBeenLastCalledWith({ layout: 'cards' });
+        expect(tool('layout')!.getAttribute('aria-label')).toBe('Show as a table');
+        expect(JSON.parse(localStorage.getItem('vitral:datagrid:cards-test')!).layout).toBe('cards');
+        // A host that hands its first value again does not undo the reader.
+        handle!.update({ layout: undefined, columns: roles });
+        expect(element.classList).toContain('vt-datagrid-cards');
+        handle!.destroy();
+        // Next visit: the cards again.
+        const again = mount({ toolbar: true, columns: roles, stateKey: 'cards-test' });
+        expect(again.element.classList).toContain('vt-datagrid-cards');
+        localStorage.clear();
+    });
+
+    it('offers the layout only when a column has a place on a card, asked for by name or by `true`', () => {
+        const { tool } = mount({ toolbar: true });
+        expect(tool('layout')).toBeNull();
+        handle!.update({ toolbar: ['layout'] });
+        expect(tool('layout')).toBeNull();
+        handle!.update({ columns: [{ ...columns[0], stackRole: 'title' }, columns[1], columns[2]] });
+        expect(tool('layout')).not.toBeNull();
     });
 
     it('stacks each row into a card of labelled cells under its breakpoint, when told to', () => {

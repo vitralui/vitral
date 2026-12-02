@@ -2574,3 +2574,71 @@
     margin-top: 0.25rem;
     border-top: 1px solid var(--vt-datagrid-body-cell-border-color);
 }
+
+/* The card's photo: first of all, unlabelled. */
+.vt-datagrid-stacked .vt-datagrid-body-cell[data-stack-role='media'] {
+    order: -2;
+}
+
+/* Under the title, quieter, unlabelled: an e-mail, a code. */
+.vt-datagrid-stacked .vt-datagrid-body-cell[data-stack-role='subtitle'] {
+    order: -1;
+    margin-top: -0.5rem;
+    font-size: 0.875em;
+    color: var(--vt-text-muted-color, var(--vt-datagrid-row-color));
+}
+
+/* ---- rows as cards side by side (`layout: 'cards'`) ---- */
+
+/* As many cards a line as fit, each at least `--vt-datagrid-card-min-width` wide. */
+.vt-datagrid-cards .vt-datagrid-tbody {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--vt-datagrid-card-min-width, 15rem)), 1fr));
+    gap: var(--vt-datagrid-card-gap, 1rem);
+    padding: var(--vt-datagrid-card-gap, 1rem);
+}
+
+.vt-datagrid-cards .vt-datagrid-tbody > .vt-datagrid-row {
+    /* A track of its own, where a table row spans them all. */
+    grid-column: auto;
+    margin: 0;
+    padding: 0.75rem 0 0.25rem;
+    min-width: 0;
+    background: var(--vt-datagrid-background);
+}
+
+/* A selected card says so on its edge, as its row did on its ground. */
+.vt-datagrid-cards .vt-datagrid-tbody > .vt-datagrid-row[aria-selected='true'] {
+    border-color: var(--vt-primary-color);
+}
+
+/* What is not a card — the empty state, a group's heading, an expansion — takes the whole line. */
+.vt-datagrid-cards .vt-datagrid-tbody > .vt-datagrid-empty-row,
+.vt-datagrid-cards .vt-datagrid-tbody > .vt-datagrid-group-row,
+.vt-datagrid-cards .vt-datagrid-tbody > .vt-datagrid-expansion-row {
+    grid-column: 1 / -1;
+    border: 0;
+    padding: 0;
+}
+
+/* Photo, title and subtitle head the card together, centred — the words the card's width, so a long one is cut there. */
+.vt-datagrid-cards .vt-datagrid-body-cell[data-stack-role='media'] {
+    justify-items: center;
+}
+
+.vt-datagrid-cards .vt-datagrid-body-cell[data-stack-role='title'],
+.vt-datagrid-cards .vt-datagrid-body-cell[data-stack-role='subtitle'] {
+    justify-items: stretch;
+    text-align: center;
+}
+
+.vt-datagrid-cards .vt-datagrid-body-cell[data-stack-role='title'],
+.vt-datagrid-cards .vt-datagrid-body-cell[data-stack-role='subtitle'] {
+    overflow-wrap: anywhere;
+}
+
+/* The cards' own lines are kept short: the label above the value, not beside it. */
+.vt-datagrid-cards .vt-datagrid-body-cell:not([data-stack-role]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+}

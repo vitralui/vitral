@@ -62,7 +62,8 @@
         "aggregates": "Como os valores de cada coluna são calculados num grupo e na linha de totais, pela chave da coluna, acima do `aggregate` da própria coluna: o que quem lê escolhe na gaveta de colunas, guardado por `v-model:aggregates`.",
         "totalRow": "Uma linha no rodapé com o valor de cada coluna calculado sobre todas as linhas que os filtros deixam passar, pelo seu `aggregate`. Um objeto dá os valores pela chave da coluna: o que um servidor calculou.",
         "dictionaryDrawer": "O botão de dicionário da barra de ferramentas abre o dicionário de dados numa gaveta na borda da página, como um relatório o mostra, em vez do painel da barra lateral — liste ou não a `sideBar` o `'dictionary'`.",
-        "columnsDrawer": "O botão de colunas da barra de ferramentas abre uma gaveta na borda da página em vez do painel: as colunas mostradas e a ordem delas, o agrupamento das linhas (ou o pivô) e como cada coluna de números é calculada, mudados juntos e só ao \"Aplicar\"."
+        "columnsDrawer": "O botão de colunas da barra de ferramentas abre uma gaveta na borda da página em vez do painel: as colunas mostradas e a ordem delas, o agrupamento das linhas (ou o pivô) e como cada coluna de números é calculada, mudados juntos e só ao \"Aplicar\".",
+        "layout": "Tabela ou cartões lado a lado, a qualquer largura. Cada cartão é a linha no desenho do celular: a coluna com `stackRole` ganha seu lugar (foto, título, subtítulo, ações). O botão `'layout'` da barra alterna, e a escolha de quem lê fica guardada com o resto do arranjo."
     },
     "emits": {
         "column-resize": "Uma coluna foi alargada ou estreitada.",
@@ -83,7 +84,8 @@
         "update:size": "Quem lê escolheu, pela barra de ferramentas, o quanto as linhas ficam próximas.",
         "update:sideBarOpen": "Um painel da barra lateral foi aberto ou fechado.",
         "update:groupBy": "Quem lê agrupou as linhas, ou tirou o agrupamento.",
-        "update:aggregates": "Quem lê mudou como os valores de uma coluna são calculados."
+        "update:aggregates": "Quem lê mudou como os valores de uma coluna são calculados.",
+        "update:layout": "Quem lê trocou, pela barra de ferramentas, entre tabela e cartões."
     },
     "slots": {
         "default": "Os `<Column>`s.",
