@@ -213,14 +213,19 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     let floors: Record<string, number> = {};
     /** The empty rows' height and stripe, as last read (`fitFill`). */
     let fill = { height: 0, odd: false };
-    /** Whether the rows are drawn as cards: `responsiveLayout: 'stack'` and the grid narrower than its breakpoint. */
+    /** Whether the rows are drawn as cards: `layout: 'cards'`, or `responsiveLayout: 'stack'` and the grid narrower than its breakpoint. */
     let stacked = false;
+    /** Narrower than the breakpoint: cards whatever the reader picked, and no button to pick the table. */
+    let narrow = false;
     const stackWatch =
         typeof ResizeObserver === 'undefined'
             ? null
             : new ResizeObserver(() => {
                   const next = isStacked();
-                  if (next === stacked) return;
+                  const nextNarrow = isNarrow();
+                  if (next === stacked && nextNarrow === narrow) return;
+                  narrow = nextNarrow;
+                  if (next === stacked) return render();
                   stacked = next;
                   // A panel open beside the rows is shut rather than turned into a drawer over the page by a narrower window;
                   // a drawer the window widens out of becomes the panel beside them again, with focus free.
@@ -232,7 +237,13 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     stackWatch?.observe(element);
     function isStacked() {
         // Cards are the stacked layout at any width.
-        if (current.layout === 'cards') return true;
+        return current.layout === 'cards' || isNarrow();
+    }
+    /**
+     * A table on a narrow screen is the sideways scroll the cards are there to spare, so there the cards are
+     * the only way: the reader's own pick is left as it was, and comes back when the grid widens.
+     */
+    function isNarrow() {
         if (current.responsiveLayout !== 'stack') return false;
         const below = typeof current.breakpoint === 'number' ? current.breakpoint : Number.parseFloat(current.breakpoint ?? '') || 960;
         return element.clientWidth > 0 && element.clientWidth < below;
@@ -1411,8 +1422,8 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
         if (!asked) return [];
         const items: DataGridToolbarItem[] = asked === true ? ['dictionary', 'export', 'pivot', 'density', 'layout', 'columns'] : asked;
         return items.filter((item) => {
-            // Only when a column has a place on a card: without one, a card is a list of labelled lines.
-            if (item === 'layout') return hasCardRoles();
+            // Only when a column has a place on a card (without one, a card is a list of labelled lines), and where the table is a choice: a narrow grid has its cards and nothing else.
+            if (item === 'layout') return hasCardRoles() && !narrow;
             if (item === 'dictionary') return !!current.dictionaryDrawer || sidePanels().includes('dictionary');
             if (item === 'pivot') return sidePanels().includes('pivot');
             if (item === 'columns') return sidePanels().includes('columns') || !!current.columnToggle || !!current.columnsDrawer;
@@ -2774,6 +2785,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     function render(state = frame()) {
         // The option or the breakpoint may have changed since the width was last looked at.
         stacked = isStacked();
+        narrow = isNarrow();
         // An edited row the rows no longer hold — the data changed under it — has nothing left to edit.
         if (editing) {
             const at = state.rows.page.indexOf(editing.rowData);
@@ -2854,7 +2866,8 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
                 fixedRows: !!current.rowHeight,
                 toolsOnHover: current.headerTools === 'hover',
                 stacked,
-                cards: current.layout === 'cards',
+                // A narrow grid's rows are the same cards the reader can pick on a wide one.
+                cards: stacked,
                 underStart: under.start,
                 underEnd: under.end
             })

@@ -342,6 +342,28 @@ describe('a header laid out as a report’s', () => {
         expect(element.classList).not.toContain('vt-datagrid-stacked');
     });
 
+    it('draws a narrow grid as the cards, with no button for the table, and gives back the reader’s pick when it widens', () => {
+        localStorage.clear();
+        const roles = [{ ...columns[0], stackRole: 'title' as const }, columns[1], columns[2]];
+        const { element, tool } = mount({ toolbar: true, columns: roles, responsiveLayout: 'stack', breakpoint: '600px', stateKey: 'narrow-test' });
+        let width = 800;
+        Object.defineProperty(element, 'clientWidth', { configurable: true, get: () => width });
+        handle!.refresh();
+        expect(element.classList).not.toContain('vt-datagrid-cards');
+        expect(tool('layout')).not.toBeNull();
+        width = 400;
+        handle!.refresh();
+        expect(element.classList).toContain('vt-datagrid-cards');
+        expect(tool('layout')).toBeNull();
+        // The narrow screen is not the reader's choice: nothing is written for it.
+        expect(JSON.parse(localStorage.getItem('vitral:datagrid:narrow-test') ?? '{}').layout).toBeUndefined();
+        width = 800;
+        handle!.refresh();
+        expect(element.classList).not.toContain('vt-datagrid-cards');
+        expect(tool('layout')!.getAttribute('aria-label')).toBe('Show as cards');
+        localStorage.clear();
+    });
+
     it('opens the side bar’s panel as a drawer over the page while the rows are cards, and beside them otherwise', () => {
         const { element } = mount({ responsiveLayout: 'stack', breakpoint: '600px', sideBar: ['columns'] });
         let width = 400;
