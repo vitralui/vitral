@@ -4,7 +4,7 @@ import type { RangeBox } from '../engine/range';
 import { h, iconNode, mergeAttrs, type Child, type Props, type VElement } from '@vitral/dom';
 import { getIcon } from '@vitral/icons';
 import type { FilterKind } from '../engine/filters';
-import { cellText, expansionKey, groupDepth, groupTitle, isExpanded, isFilterable, rowKey, type ColumnGroupRef, type ResolvedColumn, type ResolvedRows } from '../engine/state';
+import { cellText, expansionKey, groupDepth, groupTitle, isExpanded, isFilterable, fixedColumn, rowKey, type ColumnGroupRef, type ResolvedColumn, type ResolvedRows } from '../engine/state';
 import type { VirtualWindow } from '../engine/virtual';
 import { cellValue, editorKind, isEditable, type EditorKind } from '../engine/edit';
 import type { CellContext, Content, PageContext, Row, DataGridAggregate, DataGridColumn, DataGridConfig, DataGridModels, StatusContext } from '../engine/types';
@@ -814,7 +814,7 @@ function headerCell<T>(context: ViewContext<T>, column: ResolvedColumn<T>): VEle
     // A selection column holds a control, not a value, so there is nothing to
     // widen it for — and nothing to name its handle after.
     const canResize = !!config.resizableColumns && column.column.resizable !== false && !column.selectionMode;
-    const canReorder = !!config.reorderableColumns && !column.selectionMode;
+    const canReorder = !!config.reorderableColumns && !fixedColumn(column.column);
     const title = () => h('span', part('headerTitle'), content(column.column.headerContent?.({ column: column.column })) ?? column.header);
     // Right after the title, one thing: the arrow while the column is sorted, else its info button when it has one.
     const sorted = sortIndex >= 0;

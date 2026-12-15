@@ -8,6 +8,7 @@ import {
     layoutFor,
     loadStyle,
     moveColumn,
+    orderColumns,
     pageCount,
     pageOf,
     MIN_COLUMN_WIDTH,
@@ -33,6 +34,7 @@ import type { ColumnsDrawerView, DrawerTab } from './render/drawer';
 import {
     allSelectedState,
     declaredColumns,
+    fixedColumn,
     defaultModels,
     hasActiveFilter,
     isComposite,
@@ -670,7 +672,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
             applyResize(column, delta * (rtl ? -1 : 1), columnAfter(column), measured(), event);
         },
         headerKeydown(column, event) {
-            if (!current.reorderableColumns || column.selectionMode || !(event.ctrlKey || event.metaKey)) return;
+            if (!current.reorderableColumns || fixedColumn(column.column) || !(event.ctrlKey || event.metaKey)) return;
             const rtl = getComputedStyle(element).direction === 'rtl';
             const back = event.key === (rtl ? 'ArrowRight' : 'ArrowLeft');
             const forward = event.key === (rtl ? 'ArrowLeft' : 'ArrowRight');
@@ -683,7 +685,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
             requestAnimationFrame(() => (element.querySelector(`[data-column="${cssEscape(column.key)}"]`) as HTMLElement | null)?.focus());
         },
         dragStart(column, event) {
-            if (!current.reorderableColumns || column.selectionMode) return;
+            if (!current.reorderableColumns || fixedColumn(column.column)) return;
             dragging = column.key;
             event.dataTransfer?.setData('text/plain', column.key);
             if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
@@ -1657,7 +1659,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
         const side = column.sticky?.side ?? null;
         const event = () => new Event('menu');
         const layout = tableLayout(current, withShared());
-        const shown = columnsNow().filter((entry) => !entry.selectionMode);
+        const shown = columnsNow().filter((entry) => !fixedColumn(entry.column));
         const at = shown.findIndex((entry) => entry.key === column.key);
         const how = typeof column.column.aggregate === 'string' ? column.column.aggregate : null;
         const hows: (DataGridAggregate | null)[] = [null, 'sum', 'min', 'max', 'avg', 'count', 'first', 'last'];
@@ -1699,10 +1701,14 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
             { label: words.fitColumn, onSelect: () => fitColumns([column.key]) },
             { label: words.fitAllColumns, onSelect: () => fitColumns(shown.map((entry) => entry.key)) },
             { separator: true },
-            { label: words.moveLeft, icon: 'arrowLeft', disabled: at <= 0, onSelect: () => move(column.key, shown[at - 1]!.key, event()) },
-            { label: words.moveRight, icon: 'arrowRight', disabled: at < 0 || at >= shown.length - 1, onSelect: () => move(column.key, shown[at + 2]?.key ?? null, event()) },
-            { separator: true },
-            ...(column.column.toggleable !== false ? [{ label: words.hideColumn, icon: 'eyeOff', disabled: shown.length <= 1, onSelect: () => actions.setVisible(column.key, false, event()) }] : []),
+            ...(fixedColumn(column.column)
+                ? []
+                : [
+                      { label: words.moveLeft, icon: 'arrowLeft', disabled: at <= 0, onSelect: () => move(column.key, shown[at - 1]!.key, event()) },
+                      { label: words.moveRight, icon: 'arrowRight', disabled: at < 0 || at >= shown.length - 1, onSelect: () => move(column.key, shown[at + 2]?.key ?? null, event()) },
+                      { separator: true }
+                  ]),
+            ...(column.column.toggleable !== false && !fixedColumn(column.column) ? [{ label: words.hideColumn, icon: 'eyeOff', disabled: shown.length <= 1, onSelect: () => actions.setVisible(column.key, false, event()) }] : []),
             ...(canPick ? [{ label: words.pickColumns, icon: 'columns', onSelect: () => actions.toolbar('columns', new MouseEvent('menu')) }] : []),
             {
                 label: words.resetColumns,
@@ -2049,9 +2055,19 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     }
 
     function move(key: string, before: string | null, event: Event) {
-        const keys = declaredColumns(current).map((entry) => entry.key);
-        const next = moveColumn(tableLayout(current, withShared()), keys, key, before);
-        if (!next.order) return;
+        const declared = declaredColumns(current);
+        const keys = declared.map((entry) => entry.key);
+        const fixed = new Set(declared.filter((entry) => fixedColumn(entry.column)).map((entry) => entry.key));
+        if (fixed.has(key)) return;
+        const layout = tableLayout(current, withShared());
+        const moved = moveColumn(layout, keys, key, before);
+        if (!moved.order) return;
+        // The machinery columns go back to the places they held, and the others fill around them.
+        const was = orderColumns(keys, { ...layout, hidden: [] });
+        const free = moved.order.filter((k) => !fixed.has(k));
+        const order = was.map((k) => (fixed.has(k) ? k : free.shift()!));
+        if (order.every((k, index) => k === was[index])) return;
+        const next = { ...moved, order };
         writeLayout(next);
         emit('column-reorder', { originalEvent: event, key, order: next.order, layout: next });
     }
@@ -2770,7 +2786,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
         const cover = mode() === 'local' ? rows.all : rows.page;
         const declared = declaredColumns(current);
         const layout = tableLayout(current, shownModels);
-        const shownToggleable = declared.filter(({ column, key }) => column.toggleable !== false && !column.selectionMode && !(layout.hidden ?? []).includes(key));
+        const shownToggleable = declared.filter(({ column, key }) => column.toggleable !== false && !fixedColumn(column) && !(layout.hidden ?? []).includes(key));
         const context: ViewContext<T> = {
             config: current,
             models,
@@ -2796,7 +2812,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
             chooser: {
                 open: chooserOpen,
                 columns: declared
-                    .filter(({ column }) => column.toggleable !== false && !column.selectionMode)
+                    .filter(({ column }) => column.toggleable !== false && !fixedColumn(column))
                     .map(({ column, key }, _index, all) => ({
                         key,
                         header: column.header ?? column.field ?? key,
@@ -2919,7 +2935,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     /** The columns the columns panel lists, in the order they stand, hidden ones in their place. */
     function sideColumns() {
         const layout = tableLayout(current, withShared());
-        const declared = declaredColumns(current).filter(({ column }) => column.toggleable !== false && !column.selectionMode);
+        const declared = declaredColumns(current).filter(({ column }) => column.toggleable !== false && !fixedColumn(column));
         const order = layout.order ?? [];
         const place = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length + declared.findIndex((entry) => entry.key === key));
         const hidden = layout.hidden ?? [];
@@ -2988,7 +3004,7 @@ export function createDataGrid<T = Row>(element: HTMLElement, config: DataGridCo
     /** The columns the drawer lists: every one handed in that the reader may hide, in the order they stand. */
     function drawerColumns() {
         const layout = tableLayout(described(own), withShared());
-        const declared = declaredColumns(described(own)).filter(({ column }) => column.toggleable !== false && !column.selectionMode && !column.rowDrag && !column.rowEditor && !column.expander && !column.rowNumber);
+        const declared = declaredColumns(described(own)).filter(({ column }) => column.toggleable !== false && !fixedColumn(column) && !column.rowEditor);
         const order = layout.order ?? [];
         const place = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length + declared.findIndex((entry) => entry.key === key));
         return { layout, declared: [...declared].sort((a, b) => place(a.key) - place(b.key)) };

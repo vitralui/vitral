@@ -540,6 +540,20 @@ describe('its columns', () => {
         expect(handle!.state().columnLayout.order).toEqual(['city', 'name', 'age']);
     });
 
+    it('keep the expander where it was declared', () => {
+        const { headers, headings, element } = mount({ reorderableColumns: true, columnToggle: true, columns: [{ key: 'expand', expander: true }, ...columns] });
+        expect(headers()[0]!.getAttribute('draggable')).toBeNull();
+        expect(headers()[1]!.getAttribute('draggable')).toBe('true');
+        // Name to the left would land before the expander: nothing moves.
+        headers()[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true, cancelable: true }));
+        expect(handle!.state().columnLayout.order).toBeUndefined();
+        headers()[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true, cancelable: true }));
+        expect(handle!.state().columnLayout.order).toEqual(['expand', 'city', 'name', 'age']);
+        expect(headings().slice(1)).toEqual(['City', 'Name', 'Age']);
+        element.querySelector<HTMLButtonElement>('.vt-datagrid-chooser-button')!.click();
+        expect(document.querySelectorAll('.vt-datagrid-chooser-panel .vt-datagrid-chooser-checkbox')).toHaveLength(3);
+    });
+
     it('stick to an edge, stacked from it', () => {
         const { headers } = mount({ columnLayout: { widths: { name: 150 }, pinned: { name: 'left', city: 'left', age: 'right' } } });
         expect(headers()[0]!.style.position).toBe('sticky');

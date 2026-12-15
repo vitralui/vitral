@@ -67,6 +67,16 @@ export const defaultModels = (): DataGridModels => ({
 });
 
 /**
+ * A column that is part of the row's machinery - the selection box, the
+ * expander, the row number, the drag handle - keeps the place it was declared
+ * in: it is not dragged, moved from its menu, or pushed along by another
+ * column dropped before it.
+ */
+export function fixedColumn<T>(column: DataGridColumn<T>): boolean {
+    return !!(column.selectionMode || column.expander || column.rowNumber || column.rowDrag);
+}
+
+/**
  * The columns as declared, before the reader's layout: hidden ones are already
  * out, and a group is the columns inside it, each knowing the groups it is in.
  * A column is keyed by where it stands among the columns, as it was before

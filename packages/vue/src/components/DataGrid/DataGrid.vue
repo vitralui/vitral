@@ -186,7 +186,7 @@ function toTableColumn(def: ColumnDef): DataGridColumn {
         flex: p.flex === undefined ? undefined : Number(p.flex),
         width: size(p.width),
         pinned: p.pinned as 'left' | 'right' | undefined,
-        toggleable: p.toggleable === undefined ? !p.selectionMode && !p.expander && !truthy(p.rowNumber) : truthy(p.toggleable),
+        toggleable: p.toggleable === undefined ? !p.selectionMode && !truthy(p.expander) && !truthy(p.rowNumber) && !truthy(p.rowDrag) : truthy(p.toggleable),
         expander: truthy(p.expander),
         exportable: p.exportable === undefined ? undefined : truthy(p.exportable),
         exportValue: p.exportValue as DataGridColumn['exportValue'],
