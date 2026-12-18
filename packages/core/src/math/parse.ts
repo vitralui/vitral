@@ -16,6 +16,7 @@ export type MathSymbolKind =
     /** Anything else that sits in the row as it is (`∞`, a unary minus, a plain bracket). */
     | 'ord';
 
+export type MathAccent = 'vec' | 'leftvec' | 'hat' | 'dot' | 'ddot' | 'tilde';
 export type MathFence = '(' | ')' | '[' | ']' | '{' | '}' | '|' | '‖' | '⟨' | '⟩' | '';
 
 /** Where a node was read from in the source, `[start, end)`: what a press on the drawing selects for editing. */
@@ -36,6 +37,19 @@ export type MathNodeShape =
     /** `\left( … \right)`: brackets as tall as what they hold. */
     | { type: 'fence'; open: MathFence; close: MathFence; body: MathNode }
     | { type: 'over'; body: MathNode }
+    /** `\underline{x}`. */
+    | { type: 'under'; body: MathNode }
+    /**
+     * A mark over what it covers: `\vec{v}`, `\hat{x}`, `\dot{x}`. A wide one
+     * (`\overrightarrow{AB}`, `\widehat{ABC}`) is drawn as long as what it covers.
+     */
+    | { type: 'accent'; mark: MathAccent; wide: boolean; body: MathNode }
+    /**
+     * Something with a smaller thing over it, under it, or both: `\overset{n}{=}`,
+     * and an arrow with what is written on it (`\xrightarrow{\Delta}`), which
+     * grows to the length of what is written - `arrow` says which way it points.
+     */
+    | { type: 'stack'; body: MathNode | null; over?: MathNode; under?: MathNode; arrow?: 'right' | 'left' | 'both' }
     | { type: 'matrix'; rows: MathNode[][]; open: MathFence; close: MathFence; align: 'center' | 'left' }
     /** In ems. */
     | { type: 'space'; width: number }
@@ -43,7 +57,8 @@ export type MathNodeShape =
 
 const GREEK: Record<string, string> = {
     alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
-    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
+    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+    vartheta: 'ϑ', varrho: 'ϱ', varsigma: 'ς', varpi: 'π'
 };
 
 const SYMBOLS: Record<string, [text: string, kind: MathSymbolKind]> = {
@@ -51,7 +66,25 @@ const SYMBOLS: Record<string, [text: string, kind: MathSymbolKind]> = {
     leq: ['≤', 'rel'], le: ['≤', 'rel'], geq: ['≥', 'rel'], ge: ['≥', 'rel'], neq: ['≠', 'rel'], ne: ['≠', 'rel'], approx: ['≈', 'rel'], equiv: ['≡', 'rel'], sim: ['∼', 'rel'], propto: ['∝', 'rel'],
     to: ['→', 'rel'], rightarrow: ['→', 'rel'], leftarrow: ['←', 'rel'], Rightarrow: ['⇒', 'rel'], Leftrightarrow: ['⇔', 'rel'], in: ['∈', 'rel'], notin: ['∉', 'rel'], subset: ['⊂', 'rel'], subseteq: ['⊆', 'rel'],
     infty: ['∞', 'ord'], partial: ['∂', 'ord'], nabla: ['∇', 'ord'], forall: ['∀', 'ord'], exists: ['∃', 'ord'], emptyset: ['∅', 'ord'], degree: ['°', 'ord'], ldots: ['…', 'ord'], cdots: ['⋯', 'ord'], dots: ['…', 'ord'], prime: ['′', 'ord'],
-    '{': ['{', 'ord'], '}': ['}', 'ord'], '%': ['%', 'ord'], $: ['$', 'ord'], '&': ['&', 'ord'], _: ['_', 'ord'], '#': ['#', 'ord'], '|': ['‖', 'ord']
+    '{': ['{', 'ord'], '}': ['}', 'ord'], '%': ['%', 'ord'], $: ['$', 'ord'], '&': ['&', 'ord'], _: ['_', 'ord'], '#': ['#', 'ord'], '|': ['‖', 'ord'],
+    // Geometry.
+    circ: ['∘', 'bin'], cong: ['≅', 'rel'], simeq: ['≃', 'rel'], perp: ['⊥', 'rel'], parallel: ['∥', 'rel'], angle: ['∠', 'ord'], measuredangle: ['∠', 'ord'], triangle: ['△', 'ord'], square: ['□', 'ord'],
+    // Logic and sets.
+    therefore: ['∴', 'rel'], because: ['∵', 'rel'], wedge: ['∧', 'bin'], land: ['∧', 'bin'], vee: ['∨', 'bin'], lor: ['∨', 'bin'], neg: ['¬', 'ord'], lnot: ['¬', 'ord'], nexists: ['∄', 'ord'],
+    supset: ['⊃', 'rel'], supseteq: ['⊇', 'rel'], setminus: ['∖', 'bin'], varnothing: ['∅', 'ord'], ll: ['≪', 'rel'], gg: ['≫', 'rel'], leqslant: ['≤', 'rel'], geqslant: ['≥', 'rel'], mid: ['|', 'rel'],
+    // Arrows, chemistry's among them: a reaction, and one in equilibrium.
+    leftrightarrow: ['↔', 'rel'], rightleftharpoons: ['⇌', 'rel'], longrightarrow: ['⟶', 'rel'], longleftarrow: ['⟵', 'rel'], Leftarrow: ['⇐', 'rel'], uparrow: ['↑', 'ord'], downarrow: ['↓', 'ord'], implies: ['⇒', 'rel'], iff: ['⇔', 'rel'],
+    // Operators and the rest.
+    oplus: ['⊕', 'bin'], otimes: ['⊗', 'bin'], star: ['⋆', 'bin'], bullet: ['•', 'bin'], dagger: ['†', 'ord'], ell: ['ℓ', 'ord'], hbar: ['ℏ', 'ord'], aleph: ['ℵ', 'ord'], vdots: ['⋮', 'ord'], ddots: ['⋱', 'ord'],
+    oint: ['∮', 'ord'], iint: ['∬', 'ord']
+};
+
+/** `\mathbb{R}`: the number sets, in the letters they are written in. */
+const BLACKBOARD: Record<string, string> = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ' };
+
+const ACCENTS: Record<string, [mark: MathAccent, wide: boolean]> = {
+    vec: ['vec', false], overrightarrow: ['vec', true], overleftarrow: ['leftvec', true], hat: ['hat', false], widehat: ['hat', true],
+    dot: ['dot', false], ddot: ['ddot', false], tilde: ['tilde', false], widetilde: ['tilde', true]
 };
 
 const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'log', 'ln', 'exp', 'max', 'min', 'det', 'gcd', 'mod']);
@@ -222,6 +255,34 @@ export function parseMath(source: string): MathNode {
         }
         if (name === 'text' || name === 'mathrm' || name === 'operatorname') return { type: 'text', text: raw() };
         if (name === 'overline' || name === 'bar') return { type: 'over', body: parseArg() };
+        if (name === 'underline') return { type: 'under', body: parseArg() };
+        if (name in ACCENTS) {
+            const [mark, wide] = ACCENTS[name]!;
+            return { type: 'accent', mark, wide, body: parseArg() };
+        }
+        if (name === 'overset' || name === 'stackrel') {
+            const over = parseArg();
+            return { type: 'stack', over, body: parseArg() };
+        }
+        if (name === 'underset') {
+            const under = parseArg();
+            return { type: 'stack', under, body: parseArg() };
+        }
+        if (name === 'xrightarrow' || name === 'xleftarrow' || name === 'xleftrightarrow') {
+            // As in LaTeX: what goes under it in brackets, first; over it, in braces.
+            skipSpace();
+            let under: MathNode | undefined;
+            if (source[i] === '[') {
+                i++;
+                under = parseRow(() => source[i] === ']');
+                if (source[i] === ']') i++;
+            }
+            return { type: 'stack', body: null, over: parseArg(), under, arrow: name === 'xrightarrow' ? 'right' : name === 'xleftarrow' ? 'left' : 'both' };
+        }
+        if (name === 'mathbb') {
+            const letters = raw();
+            return { type: 'text', text: [...letters].map((c) => BLACKBOARD[c] ?? c).join('') };
+        }
         if (name === 'sum' || name === 'prod' || name === 'int' || name === 'lim') return { type: 'op', op: name };
         if (FUNCTIONS.has(name)) return { type: 'fn', name };
         if (name in SPACES) return { type: 'space', width: SPACES[name]! };

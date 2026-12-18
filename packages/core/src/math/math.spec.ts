@@ -27,6 +27,38 @@ describe('math', () => {
         expect(parseMath('\\text{if } x')).toMatchObject({ items: [{ type: 'text', text: 'if ' }, { text: 'x' }] });
     });
 
+    it('reads accents, stacked signs, the number sets and the signs of geometry, logic and chemistry', () => {
+        expect(only('\\vec{F}')).toMatchObject({ type: 'accent', mark: 'vec', wide: false, body: { type: 'row', items: [{ text: 'F', kind: 'var' }] } });
+        expect(only('\\overrightarrow{AB}')).toMatchObject({ type: 'accent', mark: 'vec', wide: true });
+        expect(only('\\widehat{ABC}')).toMatchObject({ type: 'accent', mark: 'hat', wide: true });
+        expect(only('\\dot{x}')).toMatchObject({ type: 'accent', mark: 'dot' });
+        expect(only('\\underline{x}')).toMatchObject({ type: 'under' });
+        expect(only('\\overset{n}{=}')).toMatchObject({ type: 'stack', over: { type: 'row', items: [{ text: 'n' }] }, body: { type: 'row' } });
+        expect(only('\\xrightarrow[25\\,°C]{\\Delta}')).toMatchObject({ type: 'stack', body: null, arrow: 'right', over: { type: 'row', items: [{ text: 'Δ' }] }, under: { type: 'row' } });
+        expect(only('\\mathbb{R}')).toMatchObject({ type: 'text', text: 'ℝ' });
+        expect(parseMath('A \\cong B \\perp C')).toMatchObject({ items: [{ text: 'A' }, { text: '≅', kind: 'rel' }, { text: 'B' }, { text: '⊥', kind: 'rel' }, { text: 'C' }] });
+        expect((parseMath('H_2 + I_2 \\rightleftharpoons 2HI') as { items: MathNode[] }).items[3]).toMatchObject({ text: '⇌', kind: 'rel' });
+        for (const name of ['circ', 'angle', 'triangle', 'therefore', 'wedge', 'vee', 'neg', 'supset', 'setminus', 'leftrightarrow', 'longrightarrow', 'oplus', 'ell', 'hbar', 'vdots', 'oint', 'Upsilon', 'vartheta']) {
+            expect(only(`\\${name}`).type, name).not.toBe('error');
+        }
+        for (const broken of ['\\vec', '\\overset{a}', '\\xrightarrow[', '\\mathbb', '\\widehat{']) expect(() => renderMathSvg(broken)).not.toThrow();
+    });
+
+    it('draws a mark over what it covers, as long as it is when it is wide', () => {
+        const svg = renderMathSvg('\\vec{F} \\overrightarrow{AB} \\hat{x} \\underline{y}');
+        // Every glyph is an outline, and nothing is left unread.
+        expect(svg).not.toContain('vt-math-error');
+        const short = layoutMath('\\overrightarrow{A}');
+        const long = layoutMath('\\overrightarrow{ABCDEF}');
+        expect(long.width).toBeGreaterThan(short.width * 2);
+        // A long arrow keeps its head and draws its shaft: one rule, one head.
+        expect(renderMathSvg('\\overrightarrow{ABCDEF}')).toContain('<rect');
+        // Words on an arrow make it longer.
+        expect(layoutMath('\\xrightarrow{\\text{catalisador}}').width).toBeGreaterThan(layoutMath('\\xrightarrow{}').width);
+        // The mark raises the formula: \\vec{F} is taller than F.
+        expect(layoutMath('\\vec{F}').height).toBeGreaterThan(layoutMath('F').height);
+    });
+
     it('keeps what it cannot read, where it stood, and never throws', () => {
         expect(parseMath('a \\nope b')).toMatchObject({ items: [{ text: 'a' }, { type: 'error', text: '\\nope' }, { text: 'b' }] });
         for (const broken of ['\\frac{a', '}', 'x^', '\\left(', '\\sqrt[', '\\begin{pmatrix} a &', '{{{', '\\']) expect(() => parseMath(broken)).not.toThrow();

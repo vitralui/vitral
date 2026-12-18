@@ -38,6 +38,10 @@ chars += list('ΓΔΘΛΞΠΣΦΨΩαβγδεζηθικλμνξπρστυφχψ�
 chars += [chr(c) for c in range(0x1D434, 0x1D468)] + ['ℎ'] + [chr(c) for c in range(0x1D6FC, 0x1D715)]
 chars += list('×÷·±∓∗∪∩≤≥≠≈≡∼∝→←⇒⇔∈∉⊂⊆∞∂∇∀∃∅°…⋯′−∑∏∫√‖⟨⟩')
 chars += list('ÀÁÂÃÇÉÊÍÓÔÕÚàáâãçéêíóôõúüñ')
+# Geometry, logic, sets, arrows (chemistry's too), and the marks accents are drawn with.
+chars += list('∘≅⊥∥∠△∴∵↔⇌⟶⟵⇐↑↓⊃⊇∖≪≫∧∨¬≃ℓℏ∮∬⋮⋱⋆•⊕⊗Υϑϱςϵ†ℵ□∄')
+chars += list('ℝℕℤℚℂ')
+chars += list('˙¨ˆ˜')
 missing = []
 for ch in dict.fromkeys(chars):
     cp = ord(ch)

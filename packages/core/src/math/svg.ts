@@ -261,6 +261,29 @@ export function layoutMath(source: string, options: MathSvgOptions = {}): MathDr
         };
     }
 
+    /**
+     * An arrow `length` long, standing on the baseline as its glyph does: the
+     * glyph's own head, and its shaft drawn on as a rule, so a long arrow keeps
+     * a head the size of a short one.
+     */
+    function arrow(points: 'right' | 'left' | 'both', length: number, scale: number): Box {
+        const right = MATH_GLYPHS['→']!;
+        const left = MATH_GLYPHS['←']!;
+        const [advance, low, high] = right;
+        const head = advance * scale;
+        if (length <= head + 1) return glyphBox(points === 'left' ? left : right, scale, 'rel');
+        const thickness = M.overbarRuleThickness * scale;
+        const y = -((low + high) / 2) * scale - thickness / 2;
+        let svg = '';
+        if (points !== 'left') svg += move(glyphBox(right, scale), length - head, 0);
+        if (points !== 'right') svg += move(glyphBox(left, scale), 0, 0);
+        // The shaft runs from inside one head to inside the other, under both.
+        const from = points === 'right' ? 0 : head * 0.5;
+        const to = points === 'left' ? length : length - head * 0.5;
+        svg += rule(from, y, to - from, thickness);
+        return { w: length, h: high * scale, d: -low * scale, svg, kind: 'rel' };
+    }
+
     function layout(node: MathNode, style: Style): Box {
         return tag(node, draw(node, style));
     }
@@ -289,6 +312,51 @@ export function layoutMath(source: string, options: MathSvgOptions = {}): MathDr
                 const thickness = M.overbarRuleThickness * scale;
                 const y = body.h + M.overbarVerticalGap * scale;
                 return { w: body.w, h: y + thickness, d: body.d, svg: body.svg + rule(0, -(y + thickness), body.w, thickness), kind: 'ord' };
+            }
+            case 'under': {
+                const body = layout(node.body, style);
+                const thickness = M.overbarRuleThickness * scale;
+                const y = body.d + M.overbarVerticalGap * scale;
+                return { w: body.w, h: body.h, d: y + thickness, svg: body.svg + rule(0, y, body.w, thickness), kind: 'ord' };
+            }
+            case 'accent': {
+                const body = layout(node.body, style);
+                const arrowMark = node.mark === 'vec' || node.mark === 'leftvec';
+                // An arrow over one letter is smaller than an arrow in a line; the dots and the hat are the font's own size.
+                const markScale = arrowMark ? scale * 0.72 : scale;
+                const char = ({ vec: '→', leftvec: '←', hat: 'ˆ', dot: '˙', ddot: '¨', tilde: '˜' } as const)[node.mark];
+                const glyph = MATH_GLYPHS[char]!;
+                const [advance, low, high] = glyph;
+                let mark: Box;
+                if (arrowMark && node.wide) mark = arrow(node.mark === 'vec' ? 'right' : 'left', Math.max(body.w, advance * markScale), markScale);
+                else mark = glyphBox(glyph, markScale);
+                // A wide hat or tilde is drawn stretched: its outline is scaled across, not up.
+                if (!arrowMark && node.wide && body.w > advance * markScale) {
+                    const across = body.w / (advance * markScale);
+                    mark = { ...mark, w: body.w, svg: `<path d="${glyph[3]}" transform="scale(${fine(markScale * across)} ${fine(markScale)})"/>` };
+                }
+                // The mark clears the body by a little - and an x-height at least, so marks over a row of letters line up.
+                const lift = Math.max(body.h, M.xHeight * scale) + 60 * scale - low * markScale;
+                // A slanted letter leans right at the top: its mark goes with it.
+                const lean = node.body.type === 'sym' && node.body.kind === 'var' ? 70 * scale : 0;
+                const x = (body.w - mark.w) / 2 + lean;
+                return {
+                    w: Math.max(body.w, x + mark.w),
+                    h: lift + high * markScale,
+                    d: body.d,
+                    svg: body.svg + move(mark, x, -lift),
+                    kind: 'ord'
+                };
+            }
+            case 'stack': {
+                const inner = smaller(style);
+                const over = node.over ? layout(node.over, inner) : null;
+                const under = node.under ? layout(node.under, inner) : null;
+                // An arrow with words on it is as long as the words, and a little more.
+                const middle = node.body
+                    ? layout(node.body, style)
+                    : onAxis(arrow(node.arrow ?? 'right', Math.max(over?.w ?? 0, under?.w ?? 0, 600 * scale) + 300 * scale, scale), scale);
+                return { ...stacked(middle, over, under, scale), kind: node.body ? middle.kind : 'rel' };
             }
             case 'frac': {
                 const part = fractionPart(style);
